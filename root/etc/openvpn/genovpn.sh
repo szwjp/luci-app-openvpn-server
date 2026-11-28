@@ -19,9 +19,18 @@ ddns=$(uci -q get openvpn-server.$section.ddns)
 port=$(uci -q get openvpn-server.$section.port)
 proto=$(uci -q get openvpn-server.$section.proto | sed -e 's/server/client/g')
 dev=$(uci -q get openvpn-server.$section.dev)
-tls_crypt=$(uci -q get openvpn-server.$section.tls_crypt)
-tun_mtu=$(uci -q get openvpn-server.$section.tun_mtu)
-mssfix=$(uci -q get openvpn-server.$section.mssfix)
+# 这三个选项是后加的，旧配置里不存在。set -e 下 `uci -q get` 对不存在的选项返回 1
+# 会直接终止脚本（升级用户点下载就 500），必须 || true 兜底，缺选项时按未设置处理。
+tls_crypt=$(uci -q get openvpn-server.$section.tls_crypt || true)
+tun_mtu=$(uci -q get openvpn-server.$section.tun_mtu || true)
+mssfix=$(uci -q get openvpn-server.$section.mssfix || true)
+
+# 布尔口径与 init 的 config_get_bool（lib/functions.sh get_bool）保持一致：
+# 服务端认 1/on/true/yes/enabled，客户端只认 "1" 会生成不带 <tls-crypt> 的坏配置。
+case "$tls_crypt" in
+	1|on|true|yes|enabled) tls_crypt=1 ;;
+	*) tls_crypt=0 ;;
+esac
 
 [ -n "$ddns" ] || { echo "openvpn-server.$section.ddns is empty" >&2; exit 1; }
 

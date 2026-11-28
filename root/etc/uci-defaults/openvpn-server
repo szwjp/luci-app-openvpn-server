@@ -44,11 +44,28 @@ if [ ! -f "/etc/openvpn/pki/ca.crt" ]; then
 	sh /etc/openvpn/renewcert.sh >/dev/null 2>&1
 fi
 
-# 已启用 tls-crypt 但密钥缺失时补生成，保证客户端 .ovpn 下载不失败。
-# 旧配置没有 tls_crypt 选项时保持原行为（不启用）。
-if [ "$(uci -q get openvpn-server.myvpn.tls_crypt)" = "1" ] && [ ! -s /etc/openvpn/pki/tc.key ]; then
-	( umask 077; openvpn --genkey secret /etc/openvpn/pki/tc.key >/dev/null 2>&1 )
-	chmod 600 /etc/openvpn/pki/tc.key 2>/dev/null
+# 任意 section 启用了 tls-crypt 而密钥缺失时补生成，保证客户端 .ovpn 下载不失败。
+# 不能只看 myvpn：init 与 genovpn 都按「任意 section 名 / 第一个 enabled 实例」工作。
+# 旧配置没有 tls_crypt 选项时保持原行为（不启用），故只遍历值为真的 section。
+# 注意 uci -q get 查不到时返回 1，这里不用 set -e，但仍显式兜底避免中断。
+if [ ! -s /etc/openvpn/pki/tc.key ]; then
+	uci -q show openvpn-server 2>/dev/null | while IFS= read -r line; do
+		key="${line%%=*}"
+		val="${line#*=}"
+		val="${val#\'}"
+		val="${val%\'}"
+		case "$key" in
+		openvpn-server.*.tls_crypt) ;;
+		*) continue ;;
+		esac
+		case "$val" in
+		1|on|true|yes|enabled) ;;
+		*) continue ;;
+		esac
+		( umask 077; openvpn --genkey secret /etc/openvpn/pki/tc.key >/dev/null 2>&1 )
+		chmod 600 /etc/openvpn/pki/tc.key 2>/dev/null
+		break
+	done
 fi
 
 if [ -x /etc/init.d/openvpn ]; then

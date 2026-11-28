@@ -1,3 +1,6 @@
 # CI 构建产物（build-pkg.sh 输出到 .github/ 下）
 .github/*.apk
 .github/*.ipk
+
+# 本地审查报告 / 改进方案，只保存在本地，不提交、不推送
+docs/

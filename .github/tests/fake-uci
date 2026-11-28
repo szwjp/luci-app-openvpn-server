@@ -3,7 +3,8 @@
 # 供离线测试 openvpn-server 等包的 uci-defaults 防火墙规则逻辑，无需 OpenWrt 环境。
 # 用法：FAKE_UCI_STATE=<状态文件> PATH=<本目录>:$PATH sh 被测脚本
 #
-# 支持的语义：get / delete / commit / batch（delete、set、add_list、commit）。
+# 支持的语义：get / show / delete / commit / batch（delete、set、add_list、commit）。
+# show 输出 `<key>='<value>'`，与真实 uci show 的引号格式一致（调用方按该格式 sed）。
 # 不支持：网络/防火墙相关操作、通配符、rename 等（测试未用到）。
 STATE="$FAKE_UCI_STATE"
 [ -n "$STATE" ] || { echo "fake-uci: FAKE_UCI_STATE 未设置" >&2; exit 2; }
@@ -34,6 +35,20 @@ get)
 	key="$1"
 	v=$(grep "^$key=" "$STATE" | tail -1 | sed 's/^[^=]*=//' | tr -d "'\"")
 	[ -n "$v" ] && echo "$v"
+	;;
+show)
+	# 只输出查询的配置；缺省时输出整个状态文件（测试里只有一个配置）
+	if [ -n "${1:-}" ]; then
+		sel="${1#openvpn-server.}"
+		[ "$sel" = "openvpn-server" ] && sel=""
+		case "$sel" in
+		"")   grep "^openvpn-server\." "$STATE" | sed "s/=\(.*\)/='\1'/" ;;
+		*.*) grep "^openvpn-server\.$sel=" "$STATE" | sed "s/=\(.*\)/='\1'/" ;;
+		*)   grep "^openvpn-server\.$sel\." "$STATE" | sed "s/=\(.*\)/='\1'/" ;;
+		esac
+	else
+		sed "s/=\(.*\)/='\1'/" "$STATE"
+	fi
 	;;
 delete)
 	drop "$1"

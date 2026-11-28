@@ -35,8 +35,12 @@ chmod 600 /etc/openvpn/pki/server.key /etc/openvpn/pki/client1.key
 
 # 重建 PKI 会作废所有客户端证书，顺便轮换 tls-crypt 密钥；
 # 旧客户端本来就必须重新下载 .ovpn，不会造成额外影响。
-( umask 077; openvpn --genkey secret /etc/openvpn/pki/tc.key )
-chmod 600 /etc/openvpn/pki/tc.key
+# 脚本开了 set -e，生成失败时若直接中断，证书已复制完但下面的 restart 不会执行，
+# 结果是 PKI 已轮换、进程还跑旧证书。这里只记日志，不阻断重启；
+# 密钥缺失由 init 启动时补生成（失败则拒绝启动，不会静默跑坏）。
+( umask 077; openvpn --genkey secret /etc/openvpn/pki/tc.key ) || \
+	logger -t openvpn-server "failed to rotate tls-crypt key, init will retry on start" 2>/dev/null || true
+chmod 600 /etc/openvpn/pki/tc.key 2>/dev/null || true
 
 # Restart openvpn
 /etc/init.d/openvpn-server restart

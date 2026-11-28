@@ -68,6 +68,58 @@ assert_eq "vpntowan.src 重建" "openvpn" "$(state_get "$state" firewall.vpntowa
 assert_eq "vpntolan.src 重建" "openvpn" "$(state_get "$state" firewall.vpntolan.src)"
 assert_eq "lantovpn.dest 重建" "openvpn" "$(state_get "$state" firewall.lantovpn.dest)"
 
+# --- tls-crypt 预生成：路径重定向到临时目录，并 stub 掉 openvpn/renewcert ---
+echo "== 场景 F：section 名不是 myvpn 时也要预生成 tc.key =="
+REDIR="$TESTDIR/redir"
+mkdir -p "$REDIR/bin" "$REDIR/etc/openvpn/pki"
+cat > "$REDIR/bin/openvpn" <<'OVPN'
+#!/bin/sh
+# 只支持 --genkey secret <file>
+[ "$1" = "--genkey" ] || exit 1
+printf 'dummy-key\n' > "$3"
+OVPN
+chmod 0755 "$REDIR/bin/openvpn"
+sed -e "s|/etc/openvpn|$REDIR/etc/openvpn|g" "$UD" > "$REDIR/uci-defaults"
+chmod 0755 "$REDIR/uci-defaults"
+
+run_tls_crypt() { # $1=场景名；其余为初始状态行；回显状态文件路径
+	name="$1"
+	shift
+	state="$TESTDIR/state-$name"
+	: > "$state"
+	for line in "$@"; do printf '%s\n' "$line" >> "$state"; done
+	rm -f "$REDIR/etc/openvpn/pki/tc.key"
+	FAKE_UCI_STATE="$state" PATH="$REDIR/bin:$BIN:$PATH" sh "$REDIR/uci-defaults" >/dev/null 2>&1
+	echo "$state"
+}
+
+state=$(run_tls_crypt F1 \
+	"openvpn-server.myvpn.enabled=1" "openvpn-server.myvpn.tls_crypt=1")
+if [ -s "$REDIR/etc/openvpn/pki/tc.key" ]; then
+	echo "  PASS: myvpn 启用 tls-crypt 时预生成 tc.key"
+else
+	echo "  FAIL: myvpn 启用 tls-crypt 时未生成 tc.key"
+	FAILED=1
+fi
+
+state=$(run_tls_crypt F2 \
+	"openvpn-server.custom.enabled=1" "openvpn-server.custom.tls_crypt=1")
+if [ -s "$REDIR/etc/openvpn/pki/tc.key" ]; then
+	echo "  PASS: 改过 section 名时也预生成 tc.key"
+else
+	echo "  FAIL: 改过 section 名（custom）时未生成 tc.key"
+	FAILED=1
+fi
+
+state=$(run_tls_crypt F3 \
+	"openvpn-server.custom.enabled=1" "openvpn-server.custom.tls_crypt=0")
+if [ -s "$REDIR/etc/openvpn/pki/tc.key" ]; then
+	echo "  FAIL: tls_crypt=0 时不应生成 tc.key"
+	FAILED=1
+else
+	echo "  PASS: tls_crypt=0 时不生成 tc.key"
+fi
+
 if [ "$FAILED" = "1" ]; then
 	echo "结果：存在失败项"
 	exit 1

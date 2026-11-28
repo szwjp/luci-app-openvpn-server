@@ -37,7 +37,8 @@ CI 的 `clash-check` job 会拉取真实的 `openvpn-openssl`/`openvpn-easy-rsa`
 ```sh
 sh .github/tests/test-uci-defaults.sh   # uci-defaults 防火墙规则（fake uci 模拟）
 sh .github/tests/test-init-conf.sh       # init 生成的运行时配置（压缩项/tls-crypt/MTU）
-sh .github/tests/test-genovpn.sh         # 客户端 .ovpn（tls-crypt/MTU/缺密钥失败）
+sh .github/tests/test-genovpn.sh         # 客户端 .ovpn（tls-crypt/MTU/缺密钥失败/旧配置兼容）
+sh .github/tests/test-renewcert.sh       # 重建 PKI（密钥轮换失败仍须重启服务）
 sh .github/tests/test-luci-api.sh        # LuCI 侧静态守卫（cursor API / CSRF / ACL）
 ```
 

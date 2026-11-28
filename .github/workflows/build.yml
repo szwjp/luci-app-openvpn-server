@@ -90,6 +90,7 @@ jobs:
           sh .github/tests/test-uci-defaults.sh
           sh .github/tests/test-init-conf.sh
           sh .github/tests/test-genovpn.sh
+          sh .github/tests/test-renewcert.sh
           sh .github/tests/test-luci-api.sh
 
       - name: Verify version consistency
