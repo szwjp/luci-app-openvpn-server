@@ -12,7 +12,13 @@ export EASYRSA_CLI="easyrsa --batch"
 echo -en "yes\nyes\n" | $EASYRSA_CLI init-pki
 
 # Generate DH
-$EASYRSA_CLI gen-dh
+# 原实现为 $EASYRSA_CLI gen-dh（等价于 openssl dhparam 2048，搜索安全素数），
+# 在 J1900 这类无 AES-NI 的低功耗 CPU 上单次耗时 100~180 秒，占满整个开机时间。
+# 改用椭圆曲线参数：ecparam 为毫秒级，且 secp384r1 的前向保密强度（约 192 bit）
+# 高于 2048 位有限域 DH（约 112 bit）。
+# 生成物仍写入 dh.pem 以保持 UCI 配置中的路径不变；init 脚本据文件头
+# "BEGIN EC" 识别为 EC 参数，输出 "dh none" + "ecdh-curve secp384r1"。
+( umask 077; openssl ecparam -name secp384r1 -genkey -noout -out "$EASYRSA_PKI/dh.pem" )
 
 # Generate for the CA
 $EASYRSA_CLI build-ca nopass
@@ -31,7 +37,7 @@ cp /etc/easy-rsa/pki/issued/server.crt /etc/openvpn/pki/
 cp /etc/easy-rsa/pki/private/server.key /etc/openvpn/pki/
 cp /etc/easy-rsa/pki/issued/client1.crt /etc/openvpn/pki/
 cp /etc/easy-rsa/pki/private/client1.key /etc/openvpn/pki/
-chmod 600 /etc/openvpn/pki/server.key /etc/openvpn/pki/client1.key
+chmod 600 /etc/openvpn/pki/server.key /etc/openvpn/pki/client1.key /etc/openvpn/pki/dh.pem
 
 # 重建 PKI 会作废所有客户端证书，顺便轮换 tls-crypt 密钥；
 # 旧客户端本来就必须重新下载 .ovpn，不会造成额外影响。
