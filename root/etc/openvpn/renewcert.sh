@@ -4,9 +4,24 @@
 
 set -e
 
+# 使用 ECC，避免 RSA 密钥生成在 J1900 上耗时
 export EASYRSA_PKI="/etc/easy-rsa/pki"
 export EASYRSA_VARS_FILE="/etc/easy-rsa/vars-server"
 export EASYRSA_CLI="easyrsa --batch"
+
+# 环境变量优先于 vars-server 中的 set_var
+export EASYRSA_ALGO="ec"
+export EASYRSA_CURVE="secp384r1"
+
+# 可选：备份旧 PKI，避免 init-pki 清空后生成失败导致旧证书丢失
+if [ -d "$EASYRSA_PKI" ]; then
+    BACKUP="/etc/easy-rsa/pki.bak.$(date +%s)"
+    cp -a "$EASYRSA_PKI" "$BACKUP"
+    echo "Old PKI backed up to $BACKUP"
+fi
+
+# 统一权限
+umask 077
 
 # Cleanup
 echo -en "yes\nyes\n" | $EASYRSA_CLI init-pki

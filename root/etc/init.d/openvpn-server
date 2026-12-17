@@ -101,8 +101,11 @@ server_instance() {
 	if [ -n "$dh" ] && [ -s "$dh" ] && grep -q "BEGIN EC" "$dh" 2>/dev/null; then
 		emit dh "none"
 		emit ecdh_curve "${ecdh_curve:-secp384r1}"
-	else
+	elif [ -n "$dh" ]; then
 		emit dh "$dh"
+	else
+		emit dh "none"
+		emit ecdh_curve "${ecdh_curve:-secp384r1}"
 	fi
 	emit cert "$cert"
 	emit key "$key"
