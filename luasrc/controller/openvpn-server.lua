@@ -73,6 +73,6 @@ function act_renew()
 	-- 破坏性操作：重建整棵 PKI，所有已分发的客户端证书立即作废。
 	-- CSRF 防护由 dispatcher 的 post() 语义强制（POST + token），
 	-- 此处不再自行校验 token。
-	luci.sys.call("sh /etc/openvpn/renewcert.sh >/dev/null 2>&1 &")
+	luci.sys.call("sh /etc/openvpn/renewcert.sh --force >/dev/null 2>&1 &")
 	luci.http.redirect(luci.dispatcher.build_url("admin/vpn/openvpn-server"))
 end

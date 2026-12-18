@@ -4,6 +4,12 @@
 
 set -e
 
+# 非强制且已有证书时直接退出
+if [ "$1" != "--force" ] && [ -s /etc/openvpn/pki/server.crt ] && [ -s /etc/openvpn/pki/server.key ]; then
+    echo "PKI already exists, skip. Use --force to rebuild."
+    exit 0
+fi
+
 # 使用 ECC，避免 RSA 密钥生成在 J1900 上耗时
 export EASYRSA_PKI="/etc/easy-rsa/pki"
 export EASYRSA_VARS_FILE="/etc/easy-rsa/vars-server"

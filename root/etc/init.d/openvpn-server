@@ -149,8 +149,17 @@ server_instance() {
 }
 
 start_service() {
-	config_load openvpn-server
-	config_foreach server_instance openvpn
+    [ -f /etc/openvpn/pki/server.key ] && chmod 600 /etc/openvpn/pki/server.key 2>/dev/null
+    [ -f /etc/openvpn/pki/client1.key ] && chmod 600 /etc/openvpn/pki/client1.key 2>/dev/null
+    [ -f /etc/openvpn/pki/dh.pem ] && chmod 600 /etc/openvpn/pki/dh.pem 2>/dev/null
+    [ -f /etc/openvpn/pki/tc.key ] && chmod 600 /etc/openvpn/pki/tc.key 2>/dev/null
+
+    [ -f /etc/easy-rsa/pki/private/ca.key ] && chmod 600 /etc/easy-rsa/pki/private/ca.key 2>/dev/null
+    [ -f /etc/easy-rsa/pki/private/server.key ] && chmod 600 /etc/easy-rsa/pki/private/server.key 2>/dev/null
+    [ -f /etc/easy-rsa/pki/private/client1.key ] && chmod 600 /etc/easy-rsa/pki/private/client1.key 2>/dev/null
+
+    config_load openvpn-server
+    config_foreach server_instance openvpn
 }
 
 service_triggers() {
