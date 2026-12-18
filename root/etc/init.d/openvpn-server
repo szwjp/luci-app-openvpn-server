@@ -47,7 +47,7 @@ server_instance() {
 	local ca dh cert key persist_key persist_tun user group
 	local max_clients keepalive verb status log
 	local duplicate_cn client_to_client
-	local tls_crypt tun_mtu mssfix
+	local tls_crypt tun_mtu mssfix ecdh_curve
 
 	config_get_bool enabled "$s" enabled 0
 	[ "$enabled" -gt 0 ] || return 1
@@ -77,6 +77,8 @@ server_instance() {
 	config_get_bool tls_crypt "$s" tls_crypt 0
 	config_get tun_mtu "$s" tun_mtu
 	config_get mssfix "$s" mssfix
+	# ECDH 曲线名；仅在 dh 文件为 EC 参数时生效，缺省 secp384r1
+	config_get ecdh_curve "$s" ecdh_curve
 
 	mkdir -p "$CONF_DIR"
 	CONF="$CONF_DIR/openvpn-server-$s.conf"
@@ -92,7 +94,19 @@ server_instance() {
 	# 刻意不输出 comp_lzo/compress（也不读取该选项）：任何压缩项都会让服务端
 	# 使用 lzo/stub 帧，与现代客户端不匹配，详见 push_line 注释。
 	emit ca "$ca"
-	emit dh "$dh"
+	# dh 文件为 EC 参数（renewcert.sh 用 ecparam 生成）时改用 ECDH：
+	# 服务端模式下 OpenVPN 2.6 要求显式 "dh none" 才会走 ECDH 分支，
+	# 仅靠 --dh 指向 EC 文件在不同版本上行为不一致。
+	# 旧配置里 dh 仍是有限域 DH 参数时保持原样输出，升级不断。
+	if [ -n "$dh" ] && [ -s "$dh" ] && grep -q "BEGIN EC" "$dh" 2>/dev/null; then
+		emit dh "none"
+		emit ecdh_curve "${ecdh_curve:-secp384r1}"
+	elif [ -n "$dh" ]; then
+		emit dh "$dh"
+	else
+		emit dh "none"
+		emit ecdh_curve "${ecdh_curve:-secp384r1}"
+	fi
 	emit cert "$cert"
 	emit key "$key"
 	emit_bool persist_key "$persist_key"
@@ -135,8 +149,17 @@ server_instance() {
 }
 
 start_service() {
-	config_load openvpn-server
-	config_foreach server_instance openvpn
+    [ -f /etc/openvpn/pki/server.key ] && chmod 600 /etc/openvpn/pki/server.key 2>/dev/null
+    [ -f /etc/openvpn/pki/client1.key ] && chmod 600 /etc/openvpn/pki/client1.key 2>/dev/null
+    [ -f /etc/openvpn/pki/dh.pem ] && chmod 600 /etc/openvpn/pki/dh.pem 2>/dev/null
+    [ -f /etc/openvpn/pki/tc.key ] && chmod 600 /etc/openvpn/pki/tc.key 2>/dev/null
+
+    [ -f /etc/easy-rsa/pki/private/ca.key ] && chmod 600 /etc/easy-rsa/pki/private/ca.key 2>/dev/null
+    [ -f /etc/easy-rsa/pki/private/server.key ] && chmod 600 /etc/easy-rsa/pki/private/server.key 2>/dev/null
+    [ -f /etc/easy-rsa/pki/private/client1.key ] && chmod 600 /etc/easy-rsa/pki/private/client1.key 2>/dev/null
+
+    config_load openvpn-server
+    config_foreach server_instance openvpn
 }
 
 service_triggers() {
